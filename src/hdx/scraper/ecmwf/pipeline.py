@@ -6,7 +6,6 @@ from calendar import monthrange
 from datetime import datetime
 from os.path import basename, exists, join
 from pathlib import Path
-from typing import Dict, Optional
 from zipfile import ZipFile
 
 import numpy as np
@@ -99,7 +98,7 @@ class Pipeline:
                 file_path = self._retriever.download_file(download_url)
                 with ZipFile(file_path, "r") as z:
                     z.extractall(join(self._tempdir, iso))
-                gpkg_path = [p for p in Path(join(self._tempdir, iso)).iterdir()][0]
+                gpkg_path = next(iter(Path(join(self._tempdir, iso)).iterdir()))
                 adm_data = read_file(gpkg_path)
                 adm1_data = adm_data.dissolve(
                     by=["adm1_name", "adm1_src", "adm0_name", "adm0_src"],
@@ -124,7 +123,6 @@ class Pipeline:
         else:
             adm1_data = read_file(adm1_path)
         self.global_boundaries["1"] = adm1_data
-        return
 
     def download_cds_data(
         self, cds_key: str, today: datetime, force_refresh: bool = False
@@ -177,9 +175,7 @@ class Pipeline:
                 }
                 _ = self.download_grib(client, request, dataset, filepath)
 
-        if len(self.grib_data) > 0:
-            return True
-        return False
+        return len(self.grib_data) > 0
 
     def download_grib(
         self, client: Client, request: dict, dataset: str, filepath: str
@@ -287,9 +283,7 @@ class Pipeline:
                                     identifier = f"adm1_{region_name.lower()}"
                                     self._add_processed_rows(identifier, results_zs)
 
-        return
-
-    def generate_dataset(self) -> Optional[Dataset]:
+    def generate_dataset(self) -> Dataset | None:
         dataset_name = "ecmwf-anomalous-precipitation"
         dataset_title = "ECMWF SEAS5 Seasonal Forecasts - Anomalous Precipitation"
         dataset = Dataset(
@@ -423,7 +417,7 @@ class Pipeline:
             )
 
 
-def _get_region_info() -> Dict[str, str]:
+def _get_region_info() -> dict[str, str]:
     region_info = {}
     country_info = Country.countriesdata()["countries"]
     for iso, country in country_info.items():
